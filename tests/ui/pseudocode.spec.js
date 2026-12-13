@@ -94,6 +94,79 @@ test.describe('pseudocode editor', () => {
     expect(copied).toBe(await code(page).inputValue());
   });
 
+  test('long lines wrap instead of scrolling sideways, and the editor grows with its text', async ({ page }) => {
+    await fresh(page);
+    const long = 'x = ' + 'veryLongName + '.repeat(30);
+    await page.keyboard.type(long);
+    const sideways = await code(page).evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(sideways).toBe(false);
+    const row = await page.locator('#backdrop > div').first().evaluate((el) => el.offsetHeight);
+    expect(row).toBeGreaterThan(40); // two or more rows
+    const gutter = await page.locator('#gutter > div').first().evaluate((el) => el.offsetHeight);
+    expect(gutter).toBe(row);
+
+    const before = await code(page).evaluate((el) => el.offsetHeight);
+    for (let i = 0; i < 60; i += 1) await page.keyboard.press('Enter');
+    const after = await code(page).evaluate((el) => el.offsetHeight);
+    expect(after).toBeGreaterThan(before);
+    expect(await code(page).evaluate((el) => el.scrollTop)).toBe(0);
+    // The caret's line is on screen.
+    const caretRow = await page.locator('#backdrop .is-caret').boundingBox();
+    expect(caretRow.y + caretRow.height).toBeLessThanOrEqual(page.viewportSize().height);
+  });
+
+  test('find and replace, keeping capitals, and one Ctrl+Z undoes Replace all', async ({ page }) => {
+    await fresh(page);
+    await page.keyboard.type('city = City + CITY + cityName');
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.locator('#find-bar')).toBeVisible();
+    await page.fill('#find-input', 'city');
+    await expect(page.locator('#find-count')).toHaveText(/of 4$/);
+    await expect(page.locator('#marks mark')).toHaveCount(4);
+    await page.fill('#replace-input', 'town');
+    await page.click('#replace-all');
+    await expect(code(page)).toHaveValue('town = Town + TOWN + townName');
+    await expect(page.locator('#find-count')).toHaveText('No matches');
+    await code(page).focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(code(page)).toHaveValue('city = City + CITY + cityName');
+  });
+
+  test('Whole word and Match case narrow the search; Replace does one at a time', async ({ page }) => {
+    await fresh(page);
+    await page.keyboard.type('max = x + X');
+    await page.click('#find-open');
+    await page.fill('#find-input', 'x');
+    await expect(page.locator('#find-count')).toHaveText(/of 3$/);
+    await page.check('#find-word');
+    await expect(page.locator('#find-count')).toHaveText(/of 2$/);
+    await page.check('#find-case');
+    await expect(page.locator('#find-count')).toHaveText('1 of 1');
+    await page.fill('#replace-input', 'y');
+    await page.press('#replace-input', 'Enter');
+    await expect(code(page)).toHaveValue('max = y + X');
+    await page.press('#find-input', 'Escape');
+    await expect(page.locator('#find-bar')).toBeHidden();
+    await expect(code(page)).toBeFocused();
+  });
+
+  test('duplicate a block, then replace a word only in the copy', async ({ page }) => {
+    await fresh(page);
+    await page.keyboard.type('FOREACH city In Cities');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('name = Names[city.X]');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.click('#duplicate');
+    await expect(code(page)).toHaveValue('FOREACH city In Cities\n\tname = Names[city.X]\nENDFOREACH\nFOREACH city In Cities\n\tname = Names[city.X]\nENDFOREACH');
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.locator('#find-scope')).toBeChecked();
+    await page.fill('#find-input', 'cit');
+    await expect(page.locator('#find-count')).toHaveText(/of 3$/);
+    await page.fill('#replace-input', 'town');
+    await page.click('#replace-all');
+    await expect(code(page)).toHaveValue('FOREACH city In Cities\n\tname = Names[city.X]\nENDFOREACH\nFOREACH towny In Townies\n\tname = Names[towny.X]\nENDFOREACH');
+  });
+
   test('fits a phone screen', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('pseudocode/');

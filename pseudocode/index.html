@@ -25,6 +25,12 @@
       <div class="toolbar tool-actions" role="toolbar" aria-label="Editor controls">
         <select id="slot" class="slot-select" aria-label="Saved slot" title="Saved slot"></select>
         <span class="toolbar-gap" aria-hidden="true"></span>
+        <button type="button" class="icon-button" id="find-open" aria-label="Find and replace" title="Find and replace (Ctrl+F)" aria-controls="find-bar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg>
+        </button>
+        <button type="button" class="icon-button" id="duplicate" aria-label="Duplicate lines" title="Duplicate lines (Ctrl+Shift+D)">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 6h10M5 10h10"/><path d="M9 15h10M9 19h10"/></svg>
+        </button>
         <button type="button" class="icon-button" id="copy" aria-label="Copy all" title="Copy all">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/></svg>
         </button>
@@ -73,11 +79,35 @@
 
     <section class="panel pseudo-editor" aria-labelledby="editor-title">
       <h2 class="panel-title"><label id="editor-title" for="code">Pseudocode</label></h2>
+      <div class="find-bar" id="find-bar" role="search" aria-label="Find and replace" hidden>
+        <div class="find-row">
+          <input type="text" id="find-input" aria-label="Find" placeholder="Find" spellcheck="false" autocomplete="off">
+          <span class="find-count" id="find-count" aria-live="polite"></span>
+          <button type="button" class="icon-button" id="find-prev" aria-label="Previous match" title="Previous match (Shift+Enter)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 14.5 5.5-5.5 5.5 5.5"/></svg>
+          </button>
+          <button type="button" class="icon-button" id="find-next" aria-label="Next match" title="Next match (Enter)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg>
+          </button>
+          <label class="field"><input type="checkbox" id="find-case"> Match case</label>
+          <label class="field"><input type="checkbox" id="find-word"> Whole word</label>
+          <label class="field"><input type="checkbox" id="find-scope"> In selection</label>
+          <button type="button" class="icon-button cog find-close" id="find-close" aria-label="Close find and replace" title="Close (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
+        </div>
+        <div class="find-row">
+          <input type="text" id="replace-input" aria-label="Replace with" placeholder="Replace with" spellcheck="false" autocomplete="off">
+          <button type="button" class="button" id="replace-one">Replace</button>
+          <button type="button" class="button" id="replace-all">Replace all</button>
+        </div>
+      </div>
       <div class="code-editor">
         <div class="code-gutter" id="gutter" aria-hidden="true"></div>
         <div class="code-area">
           <div class="code-backdrop" id="backdrop" aria-hidden="true"></div>
-          <textarea class="code-input" id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+          <div class="code-backdrop code-marks" id="marks" aria-hidden="true"></div>
+          <textarea class="code-input" id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="soft"></textarea>
         </div>
       </div>
     </section>
@@ -91,12 +121,14 @@
             <tr><td>Tab</td><td>Insert one level of indentation. With several lines selected, indent them all.</td></tr>
             <tr><td>Shift+Tab</td><td>Remove one level of indentation from the current or selected lines.</td></tr>
             <tr><td>Esc, then Tab</td><td>Move keyboard focus out of the editor.</td></tr>
-            <tr><td>Ctrl+Z</td><td>Undo, including automatic changes.</td></tr>
+            <tr><td>Ctrl+F</td><td>Find and replace. With several lines selected, it looks only inside them.</td></tr>
+            <tr><td>Ctrl+Shift+D</td><td>Duplicate the current or selected lines. The copy is selected, ready for find and replace.</td></tr>
+            <tr><td>Ctrl+Z</td><td>Undo, including automatic changes and replacements.</td></tr>
           </tbody>
         </table>
 
         <h3 class="reference-notes-title">Blocks</h3>
-        <p class="reference-notes">Closing keywords copy the capitals of the opening one: IF gives ENDIF, if gives endif. Typing a closing or middle keyword on its own line moves it back to line up with its block.</p>
+        <p class="reference-notes">Closing keywords copy the capitals of the opening one: IF gives ENDIF, if gives endif. Typing a closing or middle keyword on its own line moves it back to line up with its block. When Match case is off, a replacement typed in lower case follows the capitals of each match: city to town turns City into Town.</p>
         <ul class="reference-notes" id="block-list"></ul>
       </div>
     </details>

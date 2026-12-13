@@ -145,3 +145,49 @@ describe('colours and copying', () => {
     assert.equal((html.match(/<p /g) || []).length, 3);
   });
 });
+
+import { findMatches, followCase, replaceAll, duplicateLines } from '../../pseudocode/pseudo.js';
+
+describe('find and replace', () => {
+  const text = 'FOREACH city In Cities\n\tcityName = Names[city.X]\n\tmax = x';
+
+  test('finds every match, ignoring case unless asked', () => {
+    assert.equal(findMatches(text, 'city').length, 3); // not inside "Cities"
+    assert.equal(findMatches(text, 'City', { matchCase: true }).length, 0);
+    assert.equal(findMatches(text, 'x', { wholeWord: true }).length, 2); // the X in city.X, and x; not max
+    assert.equal(findMatches(text, 'x').length, 3);
+    assert.deepEqual(findMatches('a.b', '.'), [{ start: 1, end: 2 }]);
+    assert.deepEqual(findMatches(text, ''), []);
+  });
+
+  test('only looks inside the given range', () => {
+    const second = text.indexOf('\n') + 1;
+    assert.equal(findMatches(text, 'city', { from: second }).length, 2);
+  });
+
+  test('a lower-case replacement follows the capitals it replaces', () => {
+    assert.equal(followCase('town', 'city'), 'town');
+    assert.equal(followCase('town', 'City'), 'Town');
+    assert.equal(followCase('town', 'CITY'), 'TOWN');
+    assert.equal(followCase('tOWn', 'city'), 'tOWn');
+    assert.equal(followCase('town', 'City', true), 'town');
+  });
+
+  test('replace all is one edit and keeps capitals', () => {
+    const { edit, count } = replaceAll(text, 'city', 'town');
+    assert.equal(count, 3);
+    const out = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+    assert.equal(out, 'FOREACH town In Cities\n\ttownName = Names[town.X]\n\tmax = x');
+    assert.equal(replaceAll(text, 'zzz', 'y').edit, null);
+  });
+
+  test('duplicate copies the selected lines underneath and selects the copy', () => {
+    const t = 'a\n\tFOREACH e\n\t\tx\n\tENDFOREACH\nb';
+    const s = t.indexOf('\tFOREACH');
+    const e = t.indexOf('ENDFOREACH') + 3;
+    const d = duplicateLines(t, s, e);
+    const out = t.slice(0, d.from) + d.insert + t.slice(d.to);
+    assert.equal(out, 'a\n\tFOREACH e\n\t\tx\n\tENDFOREACH\n\tFOREACH e\n\t\tx\n\tENDFOREACH\nb');
+    assert.equal(out.slice(d.selStart, d.selEnd), '\tFOREACH e\n\t\tx\n\tENDFOREACH');
+  });
+});

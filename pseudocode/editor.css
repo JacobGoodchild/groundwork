@@ -1,15 +1,38 @@
 /* Layout for the pseudocode editor only. The tool bar, settings menu,
-   panels and code editor come from ../assets/style.css. */
+   panels and code editor come from ../assets/style.css.
 
-.pseudo-editor .code-editor { height: calc(100vh - 16rem); min-height: 24rem; }
+   Unlike the assembly editor, this one wraps long lines and grows with its text, so the page
+   scrolls rather than the box. The coloured text (.code-backdrop) is in the normal flow and sets
+   the height; the textarea sits exactly on top of it with its own text invisible. */
 
-/* The coloured copy of the text is drawn behind the textarea, whose own text is invisible
-   (the caret and selection still show). */
-.pseudo-editor .code-input { color: transparent; }
-.pseudo-editor .code-input::selection { color: transparent; background: var(--accent-soft); }
-.pseudo-editor .code-backdrop { color: var(--text); }
+.pseudo-editor .code-editor { height: auto; min-height: calc(100vh - 16rem); overflow: visible; }
+
+.pseudo-editor .code-backdrop,
+.pseudo-editor .code-input {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: var(--tab-width, 4);
+}
+.pseudo-editor .code-backdrop { position: relative; inset: auto; overflow: visible; color: var(--text); }
+.pseudo-editor .code-backdrop > div { height: auto; min-height: var(--code-line); }
 .pseudo-editor .code-backdrop .is-caret { background: var(--current-line); }
-.pseudo-editor .code-backdrop, .pseudo-editor .code-input { tab-size: var(--tab-width, 4); }
+.pseudo-editor .code-gutter div { height: var(--code-line); }
+
+.pseudo-editor .code-input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  overflow: hidden;
+  color: transparent;
+}
+/* See-through, so the coloured text underneath stays readable. */
+.pseudo-editor .code-input::selection { color: transparent; background: var(--selection); }
+
+/* Find matches are drawn on a third layer, between the text and the textarea. */
+.pseudo-editor .code-marks { position: absolute; inset: 0; color: transparent; }
+.code-marks mark { color: transparent; background: var(--find-match); border-radius: 2px; }
+.code-marks mark.is-current { background: var(--find-current); box-shadow: 0 0 0 1px var(--find-current-edge); }
+.code-marks .in-scope { background: var(--find-scope); }
 
 .tok-keyword { color: var(--code-keyword); }
 .tok-string { color: var(--code-string); }
@@ -20,6 +43,22 @@
 .slot-select { max-width: 16rem; }
 .tool-message { font-size: var(--text-sm); color: var(--text-muted); min-width: 6rem; }
 
+.find-bar {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+.find-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.find-row input[type="text"] { width: 18rem; font-family: var(--font-code); }
+.find-row .field input { accent-color: var(--accent); margin: 0; }
+.find-count { min-width: 5.5rem; font-size: var(--text-sm); color: var(--text-muted); }
+.find-close { margin-left: auto; }
+
 @media (max-width: 40rem) {
-  .pseudo-editor .code-editor { height: 26rem; min-height: 0; }
+  .pseudo-editor .code-editor { min-height: 22rem; }
+  .find-row input[type="text"] { width: 100%; }
 }

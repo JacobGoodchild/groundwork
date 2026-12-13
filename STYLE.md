@@ -53,7 +53,7 @@ site footer
 | Accent | `--accent`, `--accent-text`, `--accent-soft` | Teal. Links, the current line, changed values, focus. |
 | Run | `--go`, `--go-text` | Green, only for the main "run" action. |
 | Meaning | `--read-mark`, `--current-line`, `--error`, `--error-soft`, `--focus` | |
-| Code colours | `--code-keyword`, `--code-string`, `--code-comment`, `--indent-guide` | Keyword colouring and indent guides in the pseudocode editor. Colour only, never bold or italic, so text stays lined up with the caret. |
+| Code colours | `--code-keyword`, `--code-string`, `--code-comment`, `--indent-guide`, `--selection`, `--find-match`, `--find-current`, `--find-current-edge`, `--find-scope` | Keyword colouring, indent guides, selection and find highlights in the pseudocode editor. Highlights are see-through so the text under them stays readable. Colour only, never bold or italic, so text stays lined up with the caret. |
 
 Dark mode redefines the colour tokens inside `@media (prefers-color-scheme: dark)`. Never hard-code a colour in a page; add a token instead, and check that its text contrast meets WCAG AA in both themes.
 

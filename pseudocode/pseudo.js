@@ -252,3 +252,60 @@ export function toHtml(text, font = "'Courier New', monospace") {
     .map((line) => `<p style="margin:0"><span style="${style}">${line ? esc(line) : '<br>'}</span></p>`)
     .join('');
 }
+
+// ---------- Find and replace ----------
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Every place `query` appears in text[from..to], as { start, end }. Matches never overlap.
+// wholeWord: only where the match isn't part of a longer name (so "x" doesn't match inside "max").
+export function findMatches(text, query, { matchCase = false, wholeWord = false, from = 0, to = text.length } = {}) {
+  if (!query) return [];
+  let source = escapeRegExp(query);
+  if (wholeWord) source = `(?<![A-Za-z0-9_])${source}(?![A-Za-z0-9_])`;
+  const re = new RegExp(source, matchCase ? 'g' : 'gi');
+  const part = text.slice(from, to);
+  const out = [];
+  let m;
+  while ((m = re.exec(part))) {
+    out.push({ start: from + m.index, end: from + m.index + m[0].length });
+    if (m[0].length === 0) re.lastIndex += 1;
+  }
+  return out;
+}
+
+// When case doesn't matter, a replacement typed in lower case follows the capitals of what it
+// replaces: city -> town turns "City" into "Town" and "CITY" into "TOWN".
+export function followCase(replacement, found, matchCase = false) {
+  if (matchCase || replacement !== replacement.toLowerCase()) return replacement;
+  const letters = found.replace(/[^A-Za-z]/g, '');
+  if (letters.length > 1 && letters === letters.toUpperCase()) return replacement.toUpperCase();
+  if (/^[A-Z]/.test(found)) return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+  return replacement;
+}
+
+// Replace every match between from and to. Returns one edit covering the first to the last match
+// (so a single Ctrl+Z undoes it all), how many were replaced, and how much longer the text got.
+export function replaceAll(text, query, replacement, opts = {}) {
+  const matches = findMatches(text, query, opts);
+  if (!matches.length) return { edit: null, count: 0, delta: 0 };
+  const from = matches[0].start;
+  const to = matches[matches.length - 1].end;
+  let insert = '';
+  let pos = from;
+  for (const m of matches) {
+    insert += text.slice(pos, m.start) + followCase(replacement, text.slice(m.start, m.end), opts.matchCase);
+    pos = m.end;
+  }
+  return { edit: { from, to, insert, caret: from + insert.length }, count: matches.length, delta: insert.length - (to - from) };
+}
+
+// Copies the lines the selection touches and puts the copy straight underneath, selected,
+// ready to change with find and replace.
+export function duplicateLines(text, selStart, selEnd) {
+  const { start } = lineBounds(text, selStart);
+  const endPos = selEnd > selStart && text[selEnd - 1] === '\n' ? selEnd - 1 : selEnd;
+  const { end } = lineBounds(text, endPos);
+  const block = text.slice(start, end);
+  return { from: end, to: end, insert: '\n' + block, selStart: end + 1, selEnd: end + 1 + block.length };
+}

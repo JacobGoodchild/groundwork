@@ -1,16 +1,28 @@
-// The pseudocode editor page. The rules for Enter, Tab and closing keywords are in pseudo.js;
-// this file wires them to the textarea, draws the coloured text and saves the work.
+// The pseudocode editor page. The rules for Enter, Tab, closing keywords, find and replace are in
+// pseudo.js; this file wires them to the textarea, draws the coloured text and saves the work.
+//
+// Three layers sit on top of each other and wrap long lines the same way:
+//   #backdrop  the coloured text (in the normal flow, so it sets the editor's height)
+//   #marks     find matches, see-through
+//   #code      the textarea that is actually typed in, with its own text invisible
 
-import { BLOCKS, enter, dedent, shiftLines, backspace, tokens, toHtml } from './pseudo.js';
+import {
+  BLOCKS, enter, dedent, shiftLines, backspace, tokens, toHtml,
+  findMatches, followCase, replaceAll, duplicateLines,
+} from './pseudo.js';
 import { EXAMPLE } from './example.js';
 import { setupSettingsMenu } from '../assets/settings-menu.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  code: $('code'), gutter: $('gutter'), backdrop: $('backdrop'), slot: $('slot'),
-  copy: $('copy'), download: $('download'), clear: $('clear'), message: $('message'),
+  code: $('code'), gutter: $('gutter'), backdrop: $('backdrop'), marks: $('marks'), slot: $('slot'),
+  copy: $('copy'), download: $('download'), clear: $('clear'), duplicate: $('duplicate'), message: $('message'),
   indentUnit: $('indent-unit'), tabWidth: $('tab-width'), colours: $('colours'), copyAs: $('copy-as'),
   blockList: $('block-list'), editor: document.querySelector('.pseudo-editor'),
+  findOpen: $('find-open'), findBar: $('find-bar'), findInput: $('find-input'), replaceInput: $('replace-input'),
+  findCount: $('find-count'), findPrev: $('find-prev'), findNext: $('find-next'), findClose: $('find-close'),
+  findCase: $('find-case'), findWord: $('find-word'), findScope: $('find-scope'),
+  replaceOne: $('replace-one'), replaceAllButton: $('replace-all'),
 };
 
 const STORAGE_KEY = 'groundwork.pseudocode';
@@ -21,7 +33,14 @@ const state = {
   slots: Array(SLOT_COUNT).fill(''),
   settings: { indent: 'tab', tabWidth: 4, colours: 'on', copyAs: 'plain' },
   escaped: false, // Esc was pressed, so the next Tab leaves the editor
-  applying: false,
+  applying: false, // an automatic change is being made
+};
+
+const find = {
+  open: false,
+  matches: [],
+  current: -1,
+  scope: null, // { start, end } when "In selection" is ticked
 };
 
 // ---------- Saving ----------
@@ -87,15 +106,8 @@ function caretLine() {
 
 function render() {
   const text = ui.code.value;
-  const line = caretLine();
   if (text !== drawnText) {
-    const lines = text.split('\n');
-    const gutter = [];
-    const back = [];
-    lines.forEach((l, i) => {
-      const g = document.createElement('div');
-      g.textContent = i + 1;
-      gutter.push(g);
+    const back = text.split('\n').map((l) => {
       const b = document.createElement('div');
       for (const t of tokens(l, opts())) {
         if (t.type === 'text' || t.type === 'number') {
@@ -107,25 +119,50 @@ function render() {
           b.append(span);
         }
       }
-      back.push(b);
+      return b;
     });
-    ui.gutter.replaceChildren(...gutter);
     ui.backdrop.replaceChildren(...back);
     drawnText = text;
     drawnCaretLine = -1;
+    renderGutter();
+    if (find.open) updateFind({ keepCurrent: true });
   }
+  const line = caretLine();
   if (line !== drawnCaretLine) {
     ui.backdrop.children[drawnCaretLine]?.classList.remove('is-caret');
     ui.backdrop.children[line]?.classList.add('is-caret');
     drawnCaretLine = line;
   }
-  syncScroll();
+  ui.code.scrollTop = 0;
 }
 
-function syncScroll() {
-  ui.gutter.scrollTop = ui.code.scrollTop;
-  ui.backdrop.scrollTop = ui.code.scrollTop;
-  ui.backdrop.scrollLeft = ui.code.scrollLeft;
+// One number per line; a line that wraps onto several rows gets a taller gutter row to match.
+function renderGutter() {
+  const rows = ui.backdrop.children;
+  if (ui.gutter.children.length !== rows.length) {
+    ui.gutter.replaceChildren(...Array.from(rows, (_, i) => {
+      const g = document.createElement('div');
+      g.textContent = i + 1;
+      return g;
+    }));
+  }
+  const heights = Array.from(rows, (r) => r.offsetHeight);
+  heights.forEach((h, i) => {
+    const want = `${h}px`;
+    if (ui.gutter.children[i].style.height !== want) ui.gutter.children[i].style.height = want;
+  });
+}
+
+new ResizeObserver(() => renderGutter()).observe(ui.backdrop);
+
+// The page scrolls, not the editor, so keep the caret's line on screen.
+function keepCaretVisible() {
+  const row = ui.backdrop.children[caretLine()];
+  if (!row) return;
+  const rect = row.getBoundingClientRect();
+  const margin = 48;
+  if (rect.bottom > window.innerHeight - 8) window.scrollBy(0, rect.bottom - window.innerHeight + margin);
+  else if (rect.top < 8) window.scrollBy(0, rect.top - margin);
 }
 
 function applySettings() {
@@ -144,7 +181,9 @@ function applySettings() {
 
 // Makes a change through the browser's own editing, so Ctrl+Z undoes it like typing.
 function apply(edit, selStart = edit.caret, selEnd = selStart) {
+  const returnTo = document.activeElement !== ui.code ? document.activeElement : null;
   state.applying = true;
+  ui.code.focus({ preventScroll: true });
   ui.code.setSelectionRange(edit.from, edit.to);
   let done = false;
   try {
@@ -159,6 +198,7 @@ function apply(edit, selStart = edit.caret, selEnd = selStart) {
   ui.code.setSelectionRange(selStart, selEnd);
   state.applying = false;
   render();
+  returnTo?.focus({ preventScroll: true });
 }
 
 ui.code.addEventListener('keydown', (e) => {
@@ -182,8 +222,7 @@ ui.code.addEventListener('keydown', (e) => {
 
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    const edit = enter(value, start, end, opts());
-    apply(edit);
+    apply(enter(value, start, end, opts()));
     keepCaretVisible();
     return;
   }
@@ -194,11 +233,16 @@ ui.code.addEventListener('keydown', (e) => {
 });
 
 ui.code.addEventListener('input', (e) => {
-  if (!state.applying && e.inputType === 'insertText') {
-    const edit = dedent(ui.code.value, ui.code.selectionStart);
-    if (edit) apply(edit);
+  if (!state.applying) {
+    if (e.inputType === 'insertText') {
+      const edit = dedent(ui.code.value, ui.code.selectionStart);
+      if (edit) apply(edit);
+    }
+    // Typing changes where things are, so "In selection" no longer knows its lines.
+    if (find.scope) setScope(null);
   }
   render();
+  keepCaretVisible();
   saveSoon();
 });
 
@@ -212,16 +256,196 @@ ui.code.addEventListener('copy', (e) => {
   e.clipboardData.setData('text/html', toHtml(text));
 });
 
-function keepCaretVisible() {
-  const lineHeight = parseFloat(getComputedStyle(ui.code).lineHeight) || 22;
-  const top = caretLine() * lineHeight;
-  const view = ui.code.clientHeight - 2 * lineHeight;
-  if (top > ui.code.scrollTop + view) ui.code.scrollTop = top - view;
-  syncScroll();
+// The textarea is exactly as tall as its text, so it should never scroll itself.
+ui.code.addEventListener('scroll', () => { ui.code.scrollTop = 0; ui.code.scrollLeft = 0; });
+
+let lastCaretLine = -1;
+document.addEventListener('selectionchange', () => {
+  if (document.activeElement !== ui.code) return;
+  render();
+  const line = caretLine();
+  if (line !== lastCaretLine) { lastCaretLine = line; keepCaretVisible(); }
+});
+
+function duplicate() {
+  const { value, selectionStart, selectionEnd } = ui.code;
+  const edit = duplicateLines(value, selectionStart, selectionEnd);
+  apply(edit, edit.selStart, edit.selEnd);
+  ui.code.focus({ preventScroll: true });
+  if (find.open) setScope({ start: edit.selStart, end: edit.selEnd });
+  keepCaretVisible();
 }
 
-ui.code.addEventListener('scroll', syncScroll);
-document.addEventListener('selectionchange', () => { if (document.activeElement === ui.code) render(); });
+// ---------- Find and replace ----------
+
+const findOptions = () => ({
+  matchCase: ui.findCase.checked,
+  wholeWord: ui.findWord.checked,
+  from: find.scope?.start ?? 0,
+  to: find.scope?.end ?? ui.code.value.length,
+});
+
+function setScope(scope) {
+  find.scope = scope && scope.end > scope.start ? scope : null;
+  ui.findScope.checked = Boolean(find.scope);
+  if (find.open) updateFind({ keepCurrent: true });
+}
+
+function updateFind({ keepCurrent = false } = {}) {
+  find.matches = findMatches(ui.code.value, ui.findInput.value, findOptions());
+  if (!find.matches.length) find.current = -1;
+  else if (keepCurrent && find.current >= 0) find.current = Math.min(find.current, find.matches.length - 1);
+  else {
+    // The first match at or after the caret.
+    const at = Math.min(ui.code.selectionStart, ui.code.selectionEnd);
+    const i = find.matches.findIndex((m) => m.start >= at);
+    find.current = i === -1 ? 0 : i;
+  }
+  renderMarks();
+  renderCount();
+  if (!keepCurrent) ui.marks.querySelector('mark.is-current')?.scrollIntoView({ block: 'nearest' });
+}
+
+function renderCount() {
+  if (!ui.findInput.value) ui.findCount.textContent = '';
+  else if (!find.matches.length) ui.findCount.textContent = 'No matches';
+  else ui.findCount.textContent = `${find.current + 1} of ${find.matches.length}`;
+}
+
+function renderMarks() {
+  if (!find.open) { ui.marks.replaceChildren(); return; }
+  const text = ui.code.value;
+  const rows = [];
+  let offset = 0;
+  let k = 0;
+  for (const line of text.split('\n')) {
+    const row = document.createElement('div');
+    const lineEnd = offset + line.length;
+    if (find.scope && lineEnd >= find.scope.start && offset < find.scope.end) row.className = 'in-scope';
+    let pos = offset;
+    while (k < find.matches.length && find.matches[k].start < lineEnd) {
+      const m = find.matches[k];
+      row.append(text.slice(pos, m.start));
+      const mark = document.createElement('mark');
+      if (k === find.current) mark.className = 'is-current';
+      mark.textContent = text.slice(m.start, m.end);
+      row.append(mark);
+      pos = m.end;
+      k += 1;
+    }
+    row.append(text.slice(pos, lineEnd));
+    rows.push(row);
+    offset = lineEnd + 1;
+  }
+  ui.marks.replaceChildren(...rows);
+}
+
+function goTo(index) {
+  if (!find.matches.length) return;
+  find.current = (index + find.matches.length) % find.matches.length;
+  const m = find.matches[find.current];
+  ui.code.setSelectionRange(m.start, m.end);
+  renderMarks();
+  renderCount();
+  ui.marks.querySelector('mark.is-current')?.scrollIntoView({ block: 'nearest' });
+}
+
+function openFind({ replace = false } = {}) {
+  const { value, selectionStart: s, selectionEnd: e } = ui.code;
+  const selected = value.slice(s, e);
+  const startsLine = s === 0 || value[s - 1] === '\n';
+  const endsLine = e === value.length || value[e] === '\n';
+  find.open = true;
+  ui.findBar.hidden = false;
+  ui.findOpen.setAttribute('aria-expanded', 'true');
+  if (selected && (selected.includes('\n') || (startsLine && endsLine))) {
+    // Several lines selected (for example a block just duplicated): look only inside them.
+    setScope({ start: s, end: e });
+  } else if (selected) {
+    setScope(null);
+    ui.findInput.value = selected;
+  }
+  updateFind();
+  const box = replace && ui.findInput.value ? ui.replaceInput : ui.findInput;
+  box.focus();
+  box.select();
+}
+
+function closeFind() {
+  find.open = false;
+  ui.findBar.hidden = true;
+  ui.findOpen.setAttribute('aria-expanded', 'false');
+  find.scope = null;
+  ui.findScope.checked = false;
+  renderMarks();
+  const m = find.matches[find.current];
+  ui.code.focus();
+  if (m) ui.code.setSelectionRange(m.start, m.end);
+}
+
+function replaceCurrent() {
+  const m = find.matches[find.current];
+  if (!m) return;
+  const text = ui.code.value;
+  const insert = followCase(ui.replaceInput.value, text.slice(m.start, m.end), ui.findCase.checked);
+  const index = find.current;
+  apply({ from: m.start, to: m.end, insert, caret: m.start + insert.length });
+  if (find.scope) find.scope.end += insert.length - (m.end - m.start);
+  updateFind({ keepCurrent: true });
+  // The replaced text may itself still match (e.g. replacing "a" with "ab"), so move past it.
+  const next = find.matches.findIndex((x) => x.start >= m.start + insert.length);
+  if (find.matches.length) goTo(next === -1 ? 0 : next);
+  else find.current = index;
+  saveSoon();
+}
+
+function replaceEvery() {
+  const { edit, count, delta } = replaceAll(ui.code.value, ui.findInput.value, ui.replaceInput.value, findOptions());
+  if (!edit) return;
+  apply(edit);
+  if (find.scope) find.scope.end += delta;
+  updateFind();
+  say(`Replaced ${count}.`);
+  saveSoon();
+}
+
+ui.findOpen.addEventListener('click', () => (find.open ? closeFind() : openFind()));
+ui.findClose.addEventListener('click', closeFind);
+ui.findNext.addEventListener('click', () => goTo(find.current + 1));
+ui.findPrev.addEventListener('click', () => goTo(find.current - 1));
+ui.replaceOne.addEventListener('click', replaceCurrent);
+ui.replaceAllButton.addEventListener('click', replaceEvery);
+ui.findInput.addEventListener('input', () => updateFind());
+ui.findCase.addEventListener('change', () => updateFind());
+ui.findWord.addEventListener('change', () => updateFind());
+ui.findScope.addEventListener('change', () => {
+  if (!ui.findScope.checked) { setScope(null); return; }
+  const { selectionStart: s, selectionEnd: e } = ui.code;
+  if (e > s) setScope({ start: s, end: e });
+  else {
+    ui.findScope.checked = false;
+    ui.findCount.textContent = 'Select some lines first';
+  }
+});
+for (const box of [ui.findInput, ui.replaceInput]) {
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFind(); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (box === ui.replaceInput) {
+      if (e.ctrlKey || e.metaKey) replaceEvery(); else replaceCurrent();
+    } else {
+      goTo(find.current + (e.shiftKey ? -1 : 1));
+    }
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key === 'f' || key === 'h') { e.preventDefault(); openFind({ replace: key === 'h' }); }
+  else if (key === 'd' && e.shiftKey) { e.preventDefault(); duplicate(); }
+});
 
 // ---------- Tool bar ----------
 
@@ -261,10 +485,12 @@ ui.download.addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+ui.duplicate.addEventListener('click', duplicate);
+
 ui.clear.addEventListener('click', () => {
   if (!ui.code.value) return;
-  ui.code.focus();
   apply({ from: 0, to: ui.code.value.length, insert: '', caret: 0 });
+  ui.code.focus();
   save();
   say('Cleared. Ctrl+Z brings it back.');
 });
@@ -274,8 +500,8 @@ ui.slot.addEventListener('change', () => {
   save();
   state.slot = chosen;
   ui.code.value = state.slots[state.slot];
-  ui.code.scrollTop = 0;
   ui.code.setSelectionRange(0, 0);
+  if (find.scope) setScope(null);
   save();
   render();
 });
