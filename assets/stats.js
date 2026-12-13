@@ -1,4 +1,4 @@
-// Turns the raw JetBrains Marketplace and Zenodo responses into the few numbers the home page shows,
+// Turns the raw JetBrains Marketplace, Zenodo and NuGet responses into the few numbers the home page shows,
 // and formats them. No DOM here, so it is unit-tested (tests/unit/stats.test.js) and shared by
 // scripts/fetch-stats.js (which writes data/stats.json) and assets/home.js (which shows it).
 
@@ -42,6 +42,17 @@ export function summariseRecord(record) {
     published: typeof record?.metadata?.publication_date === 'string' ? record.metadata.publication_date : null,
   };
 }
+
+// NuGet's search API answers with { data: [ { id, version, totalDownloads, ... } ] }; this picks
+// out the package asked for (ids are not case-sensitive) and its downloads across all versions.
+export function summarisePackage(result, id) {
+  const pkg = (result?.data ?? []).find((p) => typeof p?.id === 'string' && p.id.toLowerCase() === String(id).toLowerCase());
+  if (!pkg) return null;
+  return { downloads: toCount(pkg.totalDownloads), version: typeof pkg.version === 'string' ? pkg.version : null };
+}
+
+export const nugetQuery = (id) =>
+  `https://azuresearch-usnc.nuget.org/query?q=packageid:${encodeURIComponent(id)}&prerelease=true&semVerLevel=2.0.0`;
 
 export function formatCount(n) {
   return Number.isFinite(n) ? n.toLocaleString('en-GB') : '';

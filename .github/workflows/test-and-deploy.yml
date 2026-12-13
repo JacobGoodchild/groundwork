@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Every day, so the plugin, paper and package figures stay current. They come from public
+  # APIs (JetBrains Marketplace, Zenodo, NuGet), so no keys or secrets are needed.
+  schedule:
+    - cron: '17 5 * * *'
 
 permissions:
   contents: read
@@ -42,6 +46,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Refresh the figures shown on the home page
+        # Keeps the last good figures if an API is down, so this never stops a deploy.
+        run: node scripts/fetch-stats.js
       - name: Collect the site files
         shell: bash
         run: |

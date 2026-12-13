@@ -1,7 +1,7 @@
 {
-  "updated": "2026-11-13T19:22:46.145Z",
+  "updated": "2026-12-13T17:42:34.668Z",
   "plugin": {
-    "downloads": 2,
+    "downloads": 24,
     "ratings": 0,
     "rating": null,
     "version": "0.1.0",
@@ -9,29 +9,39 @@
   },
   "papers": {
     "23010606": {
-      "views": 96,
-      "downloads": 8,
+      "views": 119,
+      "downloads": 14,
       "published": "2026-09-28"
     },
     "23010883": {
-      "views": 80,
-      "downloads": 10,
+      "views": 94,
+      "downloads": 18,
       "published": "2026-09-28"
     },
     "23136697": {
-      "views": 66,
-      "downloads": 12,
+      "views": 75,
+      "downloads": 21,
       "published": "2026-10-04"
     },
     "23136851": {
-      "views": 60,
-      "downloads": 27,
+      "views": 80,
+      "downloads": 43,
       "published": "2026-10-04"
     },
     "23919117": {
-      "views": 38,
-      "downloads": 8,
+      "views": 57,
+      "downloads": 26,
       "published": "2026-11-03"
+    }
+  },
+  "packages": {
+    "TorchSharpVisual": {
+      "downloads": 162,
+      "version": "0.2.0"
+    },
+    "TorchSharpSummary": {
+      "downloads": 159,
+      "version": "0.1.0"
     }
   }
 }

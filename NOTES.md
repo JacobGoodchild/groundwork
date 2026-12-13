@@ -161,3 +161,9 @@ Input and output names written as one capital letter followed by lowercase lette
 - Tab indents (several lines if selected), Shift+Tab un-indents. Esc, then Tab, moves focus out, so the editor never traps the keyboard.
 - Coloured text is drawn behind a textarea whose own text is transparent. Colours only, no bold or italic, so the caret stays lined up. New tokens: `--code-keyword`, `--code-string`, `--code-comment`, `--indent-guide`.
 - Six slots, saved in the browser (localStorage) as you type; nothing is sent anywhere. "Copy as: Code font" also puts HTML on the clipboard (Courier New, `white-space: pre-wrap` so tabs survive) for pasting into a word processor.
+
+## Package figures and daily refresh (2026-12-13)
+
+- The TorchSharpVisual and TorchSharpSummary cards show their total NuGet downloads. Cards are found by `data-nuget` in `index.html`; `scripts/fetch-stats.js` stores the figures in `data/stats.json`, and the page then reads them live from NuGet's search API, which allows other websites to.
+- The deploy workflow now also runs every day (05:17 UTC) and runs `fetch-stats.js` before publishing, so the plugin, paper and package figures on the live site are never more than a day old. All three APIs are public: no keys or secrets. The refreshed `stats.json` goes into the published site only, so no daily commits. GitHub pauses scheduled workflows after 60 days with no commits; any push starts them again.
+- Apex Ring views and plays were considered and dropped: itch.io only gives them through a private API key.

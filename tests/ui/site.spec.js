@@ -10,6 +10,7 @@ test.describe('home page', () => {
   // Zenodo is reached live from the page; the tests answer for it so they don't depend on the internet.
   test.beforeEach(async ({ page }) => {
     await page.route('https://zenodo.org/**', (route) => route.abort());
+    await page.route('https://azuresearch-usnc.nuget.org/**', (route) => route.abort());
   });
 
   test('shows each area, with areas inside areas, and a menu to jump to them', async ({ page }) => {
@@ -48,6 +49,7 @@ test.describe('home page', () => {
       updated: '2026-11-13T05:00:00Z',
       plugin: { downloads: 1234, ratings: 0, rating: null, version: '0.1.0', updated: '2026-11-11' },
       papers: { 23919117: { views: 38, downloads: 1 }, 23136851: { views: 60, downloads: 27 } },
+      packages: { TorchSharpVisual: { downloads: 162, version: '0.2.0' } },
     } }));
     await page.goto('./');
     await expect(page.locator('#plugin-stats')).toBeVisible();
@@ -57,6 +59,8 @@ test.describe('home page', () => {
     await expect(page.locator('[data-zenodo="23919117"] .paper-stats')).toHaveText('38 views1 download');
     await expect(page.locator('[data-zenodo="23010606"] .paper-stats')).toBeEmpty();
     await expect(page.locator('#research-totals')).toHaveText('5 preprints · 98 views · 28 downloads');
+    await expect(page.locator('[data-nuget="TorchSharpVisual"] .paper-stats')).toHaveText('162 downloads');
+    await expect(page.locator('[data-nuget="TorchSharpSummary"] .paper-stats')).toBeEmpty();
     await expect(page.locator('#stats-updated')).toContainText('13 November 2026');
   });
 

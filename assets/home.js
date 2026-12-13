@@ -3,8 +3,9 @@
 //   doesn't let other websites read its figures from the browser, so they are fetched in advance.
 // - Papers: shown from the same file straight away, then replaced with live figures from Zenodo,
 //   which does allow it.
+// - NuGet packages: the same, live from NuGet.
 // Anything that can't be read simply stays hidden; nothing is made up.
-import { countText, formatCount, formatDate, summariseRecord, totals } from './stats.js';
+import { countText, formatCount, formatDate, summariseRecord, summarisePackage, nugetQuery, totals } from './stats.js';
 
 const ICONS = {
   views: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4.4 3 1.7 5.6 1 8c.7 2.4 3.4 5 7 5s6.3-2.6 7-5c-.7-2.4-3.4-5-7-5Zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></svg>',
@@ -65,6 +66,29 @@ function showPapers(papers) {
   summary.hidden = false;
 }
 
+function showPackages(packages) {
+  for (const card of document.querySelectorAll('[data-nuget]')) {
+    const pkg = packages[card.dataset.nuget];
+    const box = card.querySelector('.paper-stats');
+    if (!pkg || !box || !Number.isFinite(pkg.downloads)) continue;
+    box.replaceChildren(stat('downloads', pkg.downloads, 'download'));
+  }
+}
+
+async function liveNuget(packages) {
+  const ids = [...document.querySelectorAll('[data-nuget]')].map((card) => card.dataset.nuget);
+  const results = await Promise.all(ids.map((id) => getJson(nugetQuery(id))));
+  let changed = false;
+  results.forEach((result, i) => {
+    const pkg = summarisePackage(result, ids[i]);
+    if (pkg && Number.isFinite(pkg.downloads)) {
+      packages[ids[i]] = pkg;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
 async function getJson(url, options) {
   try {
     const response = await fetch(url, options);
@@ -93,13 +117,17 @@ async function load() {
   const papers = { ...(data.papers ?? {}) };
   showPlugin(data.plugin);
   showPapers(papers);
+  const packages = { ...(data.packages ?? {}) };
+  showPackages(packages);
   const when = formatDate(data.updated ?? '');
   if (when) {
     const note = document.getElementById('stats-updated');
-    note.textContent = `Plugin figures from JetBrains Marketplace, updated ${when}. Paper figures from Zenodo.`;
+    note.textContent = `Plugin figures from JetBrains Marketplace, updated ${when}. Paper figures from Zenodo, package figures from NuGet.`;
     note.hidden = false;
   }
-  if (await liveZenodo(papers)) showPapers(papers);
+  const [zenodo, nuget] = await Promise.all([liveZenodo(papers), liveNuget(packages)]);
+  if (zenodo) showPapers(papers);
+  if (nuget) showPackages(packages);
 }
 
 load();
