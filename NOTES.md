@@ -151,3 +151,13 @@ Input and output names written as one capital letter followed by lowercase lette
 - An original logo: teal tile with bricks built up from a solid base (three, then two), and a gold brick on top — "Groundwork", building up from the bottom. Teal is the site accent; the gold matches the Featured area.
 - Drawn on a 16-pixel grid (`favicon.svg`, viewBox 0 0 16 16) so every brick edge lands on a whole pixel and it stays crisp at 16 and 32 px in a browser tab.
 - `favicon.ico` (16, 32, 48 px) for older browsers and `apple-touch-icon.png` (180 px, square corners, since iOS rounds them itself) for phone home screens. All three are linked from every page, and a test checks that they load.
+
+## Pseudocode editor (2026-12-13)
+
+- A writing tool, not a simulator: it doesn't run or check the code and never changes capitals. Rules live in `pseudocode/pseudo.js` (no DOM, unit-tested); the page is `pseudocode/app.js`.
+- Enter keeps the indentation and goes one level deeper after a line that opens a block. If the block has no closer yet, the closer is added underneath, in the same capitals as the opener (IF → ENDIF, if → endif, If → EndIf). A closer at the same indentation, with only deeper lines, blank lines or middles (ELSE, CATCH) in between, counts as already there.
+- Typing a closer or middle keyword alone on a line (ENDIF, ELSE, CATCH, UNTIL) moves it back to line up with the innermost open block.
+- Every automatic change goes through `document.execCommand('insertText')`, so Ctrl+Z undoes it like typing. It falls back to `setRangeText` where that isn't available.
+- Tab indents (several lines if selected), Shift+Tab un-indents. Esc, then Tab, moves focus out, so the editor never traps the keyboard.
+- Coloured text is drawn behind a textarea whose own text is transparent. Colours only, no bold or italic, so the caret stays lined up. New tokens: `--code-keyword`, `--code-string`, `--code-comment`, `--indent-guide`.
+- Six slots, saved in the browser (localStorage) as you type; nothing is sent anywhere. "Copy as: Code font" also puts HTML on the clipboard (Courier New, `white-space: pre-wrap` so tabs survive) for pasting into a word processor.

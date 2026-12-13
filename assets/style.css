@@ -46,6 +46,10 @@
   --focus: #0b6b64;
   --go: #1d7a3a;
   --go-text: #ffffff;
+  --code-keyword: #0b6b64;
+  --code-string: #8a4a12;
+  --code-comment: #6f6d66;
+  --indent-guide: #e4e1d9;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -67,6 +71,10 @@
     --focus: #5cc2b5;
     --go: #4cbb68;
     --go-text: #0c1f12;
+    --code-keyword: #5cc2b5;
+    --code-string: #e0a96d;
+    --code-comment: #9a978e;
+    --indent-guide: #2e2d2a;
   }
 }
 

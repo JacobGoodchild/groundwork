@@ -1,0 +1,25 @@
+/* Layout for the pseudocode editor only. The tool bar, settings menu,
+   panels and code editor come from ../assets/style.css. */
+
+.pseudo-editor .code-editor { height: calc(100vh - 16rem); min-height: 24rem; }
+
+/* The coloured copy of the text is drawn behind the textarea, whose own text is invisible
+   (the caret and selection still show). */
+.pseudo-editor .code-input { color: transparent; }
+.pseudo-editor .code-input::selection { color: transparent; background: var(--accent-soft); }
+.pseudo-editor .code-backdrop { color: var(--text); }
+.pseudo-editor .code-backdrop .is-caret { background: var(--current-line); }
+.pseudo-editor .code-backdrop, .pseudo-editor .code-input { tab-size: var(--tab-width, 4); }
+
+.tok-keyword { color: var(--code-keyword); }
+.tok-string { color: var(--code-string); }
+.tok-comment { color: var(--code-comment); }
+.tok-indent { box-shadow: inset 1px 0 0 var(--indent-guide); }
+.plain .tok-keyword, .plain .tok-string, .plain .tok-comment { color: inherit; }
+
+.slot-select { max-width: 16rem; }
+.tool-message { font-size: var(--text-sm); color: var(--text-muted); min-width: 6rem; }
+
+@media (max-width: 40rem) {
+  .pseudo-editor .code-editor { height: 26rem; min-height: 0; }
+}

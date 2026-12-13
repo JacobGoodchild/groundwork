@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pseudocode editor · Groundwork</title>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <meta name="description" content="Write pseudocode with automatic indentation and closing keywords.">
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="editor.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="site-name" href="../">Groundwork</a>
+  </header>
+
+  <main id="main" class="tool">
+    <div class="panel tool-bar">
+      <h1 class="tool-title">Pseudocode editor</h1>
+
+      <div class="toolbar tool-actions" role="toolbar" aria-label="Editor controls">
+        <select id="slot" class="slot-select" aria-label="Saved slot" title="Saved slot"></select>
+        <span class="toolbar-gap" aria-hidden="true"></span>
+        <button type="button" class="icon-button" id="copy" aria-label="Copy all" title="Copy all">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/></svg>
+        </button>
+        <button type="button" class="icon-button" id="download" aria-label="Download as a text file" title="Download as a text file">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5"/><path d="M5 17.5v2h14v-2"/></svg>
+        </button>
+        <button type="button" class="icon-button" id="clear" aria-label="Clear this slot" title="Clear this slot (Ctrl+Z undoes it)">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/></svg>
+        </button>
+        <output class="tool-message" id="message" aria-live="polite"></output>
+      </div>
+
+      <div class="settings">
+        <button type="button" class="icon-button cog" id="settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <div class="settings-menu" id="settings-menu" hidden>
+          <label for="indent-unit">Indent with</label>
+          <select id="indent-unit">
+            <option value="tab">Tabs</option>
+            <option value="2">2 spaces</option>
+            <option value="4">4 spaces</option>
+          </select>
+
+          <label for="tab-width">Tab width</label>
+          <select id="tab-width">
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="8">8</option>
+          </select>
+
+          <label for="colours">Keyword colours</label>
+          <select id="colours">
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+
+          <label for="copy-as">Copy as</label>
+          <select id="copy-as">
+            <option value="plain">Plain text</option>
+            <option value="code">Code font (Courier New)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <section class="panel pseudo-editor" aria-labelledby="editor-title">
+      <h2 class="panel-title"><label id="editor-title" for="code">Pseudocode</label></h2>
+      <div class="code-editor">
+        <div class="code-gutter" id="gutter" aria-hidden="true"></div>
+        <div class="code-area">
+          <div class="code-backdrop" id="backdrop" aria-hidden="true"></div>
+          <textarea class="code-input" id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <details class="reference" id="reference">
+      <summary>Keys and blocks</summary>
+      <div class="reference-body">
+        <table class="ref">
+          <tbody>
+            <tr><td>Enter</td><td>New line at the same indentation. After a line that opens a block, the new line is indented one level and the closing keyword is added underneath if it is missing.</td></tr>
+            <tr><td>Tab</td><td>Insert one level of indentation. With several lines selected, indent them all.</td></tr>
+            <tr><td>Shift+Tab</td><td>Remove one level of indentation from the current or selected lines.</td></tr>
+            <tr><td>Esc, then Tab</td><td>Move keyboard focus out of the editor.</td></tr>
+            <tr><td>Ctrl+Z</td><td>Undo, including automatic changes.</td></tr>
+          </tbody>
+        </table>
+
+        <h3 class="reference-notes-title">Blocks</h3>
+        <p class="reference-notes">Closing keywords copy the capitals of the opening one: IF gives ENDIF, if gives endif. Typing a closing or middle keyword on its own line moves it back to line up with its block.</p>
+        <ul class="reference-notes" id="block-list"></ul>
+      </div>
+    </details>
+  </main>
+
+  <footer class="site-footer">
+    <p>Groundwork follows the AQA A-level Computer Science specification (7517). It is not made or endorsed by AQA.</p>
+  </footer>
+</body>
+</html>
